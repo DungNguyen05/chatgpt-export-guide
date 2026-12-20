@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Trang không gửi dữ liệu đi đâu: CSP chặn mọi kết nối mạng. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Hướng dẫn tải dữ liệu ChatGPT</title>
+<style id="css">
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f3f5f1; color: #18211b; font: 19px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #app { max-width: 480px; margin: 0 auto; padding: 16px 16px 24px; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 4px 0 10px; text-wrap: balance; }
+  p { margin: 0 0 12px; }
+  .count { color: #55635a; font-size: 16px; font-weight: 600; margin: 0; }
+  .btn { display: block; width: 100%; padding: 15px; margin: 12px 0 0; border: 2px solid #14693c; border-radius: 12px; background: #14693c; color: #fff; font: inherit; font-size: 20px; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+  .btn:hover { background: #0f5430; }
+  .btn.alt { background: transparent; color: #14693c; font-size: 18px; }
+  .btn.alt:hover { background: #e2ebe4; }
+  .btn:focus-visible, .link:focus-visible, summary:focus-visible { outline: 3px solid #e0a100; outline-offset: 2px; }
+  .link { background: none; border: 0; padding: 10px 0; font: inherit; font-size: 16px; color: #55635a; text-decoration: underline; cursor: pointer; }
+  .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; margin-top: 10px; }
+  .warn { background: #fde9e6; color: #7c1d12; border-radius: 10px; padding: 10px 14px; }
+  .small { font-size: 16px; color: #55635a; }
+  details { margin: 12px 0 0; font-size: 17px; }
+  summary { cursor: pointer; color: #14693c; font-weight: 600; padding: 8px 0; }
+
+  /* Hình vẽ lại màn hình ChatGPT. Sáng hay tối theo máy, giống mặc định của ChatGPT. */
+  .shot { --bg: #fff; --fg: #0d0d0d; --sub: #666; --line: #e3e3e3; --pill: #f0f0f0; --del-bg: #fde4e1; --del: #c9281a; --go: #0a8a45;
+    position: relative; overflow: hidden; background: var(--bg); color: var(--fg); border: 1px solid #b9c2bb; border-radius: 12px; font-size: 15px; line-height: 1.3; }
+  @media (prefers-color-scheme: dark) {
+    .shot { --bg: #000; --fg: #f2f2f2; --sub: #a9a9a9; --line: #2c2c2c; --pill: #1e1e1e; --del-bg: #3a0f0c; --del: #ff7b6d; --go: #43d67f; }
+  }
+  .bar { position: relative; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line); padding: 8px 12px; font-size: 13px; color: var(--sub); }
+  .view { --h: 292px; position: relative; height: var(--h); overflow: hidden; }
+  .list { position: absolute; inset: auto 0 0; padding: 0 12px; animation: scroll 8s ease-in-out infinite; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 0; border-top: 1px solid var(--line); }
+  .row small { display: block; color: var(--sub); font-size: 12.5px; }
+  .row.hit { margin: 0 -8px; padding: 13px 8px; border: 3px solid var(--go); border-radius: 12px; }
+  .pill { position: relative; flex: none; border-radius: 99px; padding: 8px 13px; background: var(--pill); }
+  .pill.del { background: var(--del-bg); color: var(--del); }
+  .tag { display: block; margin-top: 2px; font-weight: 700; color: var(--go); }
+  .tag.no { color: var(--del); }
+  .hit .pill { animation: press 8s ease-in-out infinite; }
+  .hand { position: absolute; left: 50%; top: 55%; width: 34px; height: 34px; animation: hand 8s ease-in-out infinite; }
+  .dialog { margin: 22px 18px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 6px 24px #0003; }
+  .dialog b { font-size: 17px; }
+  .fake { height: 9px; border-radius: 9px; background: var(--pill); margin-top: 10px; }
+  .fake.short { width: 60%; }
+  .acts { display: flex; justify-content: flex-end; gap: 14px; margin-top: 20px; }
+  .ok { outline: 3px solid var(--go); outline-offset: 3px; font-weight: 700; }
+  .hint { display: none; position: absolute; inset: 0; z-index: 2; place-items: center; padding: 16px; background: #14693c; color: #fff; font-size: 18px; font-weight: 700; text-align: center; }
+  .asked .hint { display: grid; }
+  .cap { font-size: 15px; color: #55635a; margin: 6px 0 0; }
+  /* Kéo xuống, đưa tay tới nút, bấm, rồi đứng yên để người xem kịp nhìn. */
+  @keyframes scroll { 0%, 8% { transform: translateY(calc(100% - var(--h))); } 46%, 100% { transform: none; } }
+  @keyframes hand { 0%, 50% { transform: translate(-130px, 50px); opacity: 0; } 53% { opacity: 1; } 64%, 100% { transform: none; opacity: 1; } 68% { transform: scale(.8); } 72% { transform: none; } }
+  @keyframes press { 0%, 66%, 76%, 100% { box-shadow: 0 0 0 0 transparent; } 70% { box-shadow: 0 0 0 7px var(--go); } }
+  .dialog .hand { animation: none; }
+  /* Nhãn to nằm giữa hình trong lúc kéo xuống. */
+  .cue { position: absolute; z-index: 1; left: 50%; top: 50%; display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 12px; border-radius: 99px; background: #14693c; color: #fff; font-size: 18px; font-weight: 700; white-space: nowrap; opacity: 0; animation: cue 8s ease-in-out infinite; }
+  .cue svg { width: 24px; height: 34px; }
+  .wheel { animation: wheel .9s ease-in infinite; }
+  @keyframes cue { 0%, 44% { opacity: 1; } 0% { transform: translate(-50%, -80%); } 44% { transform: translate(-50%, -20%); } 49%, 100% { opacity: 0; transform: translate(-50%, -20%); } }
+  @keyframes wheel { 0% { transform: translateY(-2px); opacity: 1; } 100% { transform: translateY(8px); opacity: 0; } }
+  /* Hai việc phải làm, việc nào đang diễn ra trong hình thì sáng lên. */
+  .todo { list-style: none; margin: 4px 0 6px; padding: 0; }
+  .todo li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: center; margin: 0 0 4px; padding: 5px 8px; border-radius: 10px; font-size: 21px; font-weight: 700; line-height: 1.2; }
+  .todo i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #14693c; color: #fff; font-style: normal; font-size: 19px; }
+  .todo small { display: block; margin-top: 2px; font-size: 15px; font-weight: 400; color: #3f4d44; }
+  .todo li:first-child { animation: first 8s linear infinite; }
+  .todo li:last-child { animation: second 8s linear infinite; }
+  @keyframes first { 0%, 47% { background: #cfe8d7; } 50%, 97% { background: transparent; } 100% { background: #cfe8d7; } }
+  @keyframes second { 0%, 47% { background: transparent; } 50%, 97% { background: #cfe8d7; } 100% { background: transparent; } }
+
+  /* Thanh hướng dẫn nổi: thấp và nằm ngang để chừa chỗ cho nút "Xuất". */
+  #app.strip { max-width: none; min-height: 100vh; padding: 10px 16px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 350px) 210px; gap: 18px; align-items: center; font-size: 17px; line-height: 1.35; }
+  #app.strip.two { grid-template-columns: minmax(0, 1fr) 260px; }
+  .strip h1 { font-size: 25px; margin: 2px 0 6px; }
+  .strip p { margin: 0 0 4px; }
+  .strip .foot { justify-content: flex-start; margin-top: 4px; }
+  .strip .link { padding: 4px 0; font-size: 15px; }
+  .strip .btn { margin: 0; padding: 16px 10px; }
+  .strip .btn + .btn { margin-top: 10px; padding: 10px; }
+  .strip .view { --h: 160px; }
+  .strip .list { padding-bottom: 8px; }
+  .strip .todo { margin: 2px 0; }
+  .strip .todo li { margin: 0 0 0 -8px; }
+  .strip .links { display: flex; flex-wrap: wrap; gap: 0 14px; }
+  .strip .links .link { padding: 3px 0; font-size: 14px; }
+  .strip .row { padding: 10px 0; border-top: 0; }
+  .strip .row.hit { padding: 10px 8px; border-top: 3px solid var(--go); }
+  .strip .dialog { margin: 8px; padding: 10px 12px; }
+  .strip .acts { margin-top: 12px; }
+  .strip .cap, .strip .fake.short { display: none; }
+  .strip p a { color: #14693c; }
+  @media (max-width: 700px) { #app.strip, #app.strip.two { display: block; } .strip .btn { margin-top: 10px; } }
+  @media (prefers-reduced-motion: reduce) { .list, .hand, .hit .pill, .cue, .wheel, .todo li:first-child, .todo li:last-child { animation: none; } }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<noscript><p style="padding:20px">Trang này cần bật JavaScript để chạy.</p></noscript>
+<script>
+(() => {
+  'use strict';
+  const CHATGPT = 'https://chatgpt.com/settings/data-controls';
+  const GMAIL = 'https://mail.google.com/mail/#search/' + encodeURIComponent('openai newer_than:8d');
+  const KEY = 'chatgpt-export-guide';
+  const DAY = 24 * 60 * 60 * 1000;
+  const DONE = 5;
+  const canFloat = 'documentPictureInPicture' in window;
+  let floating = null;
+  let help = false;
+
+  // Chỉ nhớ bước đang làm và ngôn ngữ của hình, trên chính trình duyệt này.
+  let state = { step: 0, askedAt: 0, en: false };
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Number.isInteger(s.step) && s.step >= 0 && s.step <= DONE) {
+        state = { step: s.step, askedAt: Number(s.askedAt) || 0, en: s.en === true };
+      }
+    } catch { /* trình duyệt chặn lưu trữ: vẫn dùng được, chỉ không nhớ bước */ }
+  }
+  function go(step, extra) {
+    state = { ...state, ...extra, step };
+    help = false;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* như trên */ }
+    render();
+  }
+
+  const VI = {
+    page: 'Kiểm soát dữ liệu',
+    shr: ['Liên kết đã chia sẻ', 'Xem lại các liên kết đã tạo', 'Quản lý'],
+    loc: ['Vị trí', 'Giúp ChatGPT gợi ý phù hợp hơn', 'Bật'],
+    arc: ['Lưu trữ tất cả trò chuyện', 'Để có thể khôi phục sau này', 'Lưu trữ tất cả'],
+    del: ['Xoá tất cả trò chuyện', 'Xóa tất cả'],
+    exp: ['Xuất dữ liệu', 'Xuất'],
+    ads: ['Kiểm soát quảng cáo', 'Xem lại các tùy chọn quảng cáo'],
+    cancel: 'Hủy', ok: 'Xác nhận',
+  };
+  const EN = {
+    page: 'Data controls',
+    shr: ['Shared links', 'Review links you created', 'Manage'],
+    loc: ['Location', 'Helps ChatGPT be more relevant', 'Turn on'],
+    arc: ['Archive all chats', 'So you can restore them later', 'Archive all'],
+    del: ['Delete all chats', 'Delete all'],
+    exp: ['Export data', 'Export'],
+    ads: ['Ads controls', 'Review your ad options'],
+    cancel: 'Cancel', ok: 'Confirm',
+  };
+  const words = () => (state.en ? EN : VI);
+
+  const hand = '<svg class="hand" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l15 11.5-6.6.9 3.8 6.6-2.9 1.6-3.7-6.7L4 20.5z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+
+  const picHint = '<div class="hint">Đây chỉ là hình mẫu. Bạn bấm nút thật trong trang ChatGPT nhé.</div>';
+  const shotLabel = () => `Hình minh họa: kéo xuống, bấm nút ${words().exp[1]} ở dòng ${words().exp[0]}. Đừng bấm nút ${words().del[1]} màu đỏ ở phía trên.`;
+  function keyRows() {
+    const t = words();
+    return `
+      <div class="row"><span>${t.del[0]}<span class="tag no">✕ Đừng bấm nút đỏ</span></span><span class="pill del">${t.del[1]}</span></div>
+      <div class="row hit"><span>${t.exp[0]}<span class="tag">Bấm nút này →</span></span><span class="pill">${t.exp[1]}${hand}</span></div>`;
+  }
+
+  const cue = '<div class="cue"><svg viewBox="0 0 24 34" aria-hidden="true"><rect x="2" y="2" width="20" height="30" rx="10" fill="none" stroke="#fff" stroke-width="2.5"/><rect class="wheel" x="10.5" y="9" width="3" height="7" rx="1.5" fill="#fff"/></svg>Kéo xuống ↓</div>';
+  function scrollShot(last) {
+    const t = words();
+    const plain = ([a, b, c]) => `<div class="row"><span>${a}<small>${b}</small></span>${c ? `<span class="pill">${c}</span>` : '<span>›</span>'}</div>`;
+    return `
+      <div class="shot" data-act="pic" role="img" aria-label="${shotLabel()}">
+        <div class="view">
+          <div class="list">${plain(t.shr)}${plain(t.loc)}${plain(t.arc)}${keyRows()}${last ? plain(t.ads) : ''}</div>
+          ${cue}
+        </div>
+        ${picHint}
+      </div>`;
+  }
+  const exportShot = () => scrollShot(true) + langBtn();
+  const todo = (hint) => `
+    <ol class="todo">
+      <li><i>1</i><span>Kéo trang ChatGPT xuống${hint ? `<small>${hint}</small>` : ''}</span></li>
+      <li><i>2</i><span>Bấm nút “${words().exp[1]}”</span></li>
+    </ol>`;
+
+  const langBtn = () => `<button class="link" data-act="lang">${state.en ? 'ChatGPT của tôi là tiếng Việt' : 'ChatGPT của tôi là tiếng Anh'}</button>`;
+
+  function confirmShot() {
+    const t = words();
+    return `
+      <div class="shot" data-act="pic" role="img" aria-label="Hình minh họa: bảng hỏi về ${t.exp[0]}, bấm nút xác nhận">
+        <div class="dialog"><b>${t.exp[0]}</b>
+          <div class="fake"></div><div class="fake short"></div>
+          <div class="acts"><span class="pill">${t.cancel}</span><span class="pill ok">${t.ok}${hand}</span></div>
+        </div>
+        ${picHint}
+      </div>
+      <p class="cap">Chữ trên máy bạn có thể hơi khác hình.</p>`;
+  }
+
+  const openBtn = (label, cls = '') => `<a class="btn ${cls}" href="${CHATGPT}" target="_blank" rel="noopener noreferrer" data-act="open">${label}</a>`;
+  const late = () => state.askedAt && Date.now() - state.askedAt > 8 * DAY;
+
+  const steps = [
+    () => `
+      <h1>Tải lịch sử ChatGPT của bạn</h1>
+      <p>Chỉ có 4 bước. Bạn nhìn hình rồi bấm theo.</p>
+      <button class="btn" data-act="start">Bắt đầu</button>
+      <p class="small" style="margin-top:18px">File tải về có <b>toàn bộ</b> đoạn chat của bạn. File nằm trên máy bạn, chỉ gửi đi khi bạn tự gửi.</p>
+      <p class="small">Đây không phải trang của OpenAI. Trang không hỏi mật khẩu và không xem được tài khoản của bạn.</p>`,
+    () => `
+      <h1>Nhìn hình, rồi mở ChatGPT</h1>
+      ${todo('')}
+      ${exportShot()}
+      ${openBtn('Mở ChatGPT')}
+      <p class="small" style="margin-top:12px">Bấm xong, bạn quay lại trang này.</p>`,
+    () => `
+      <h1>Làm 2 việc trong ChatGPT</h1>
+      ${todo('')}
+      ${exportShot()}
+      <button class="btn" data-act="next" style="margin-top:4px">Tôi bấm rồi</button>
+      <details><summary>Tôi không thấy nút này</summary>
+        <p><b>ChatGPT bắt đăng nhập?</b> Bạn đăng nhập xong rồi bấm “Mở lại ChatGPT”.</p>
+        <p><b>Dùng tài khoản công ty?</b> Có thể không có nút này. Bạn hỏi người quản trị nhé.</p>
+        ${openBtn('Mở lại ChatGPT', 'alt')}
+      </details>`,
+    () => `
+      <h1>Bấm xác nhận</h1>
+      ${confirmShot()}
+      <p class="warn" style="margin-top:12px">Nếu bảng hỏi <b>xóa</b>, bấm <b>${words().cancel}</b> rồi quay lại bước trước.</p>
+      <button class="btn" data-act="confirmed">Tôi xác nhận rồi</button>`,
+    () => `
+      <h1>Chờ thư của OpenAI, rồi tải file</h1>
+      ${late() ? '<p class="warn">Đã hơn 7 ngày. Nếu chưa có thư, bạn bấm “Làm lại từ đầu” nhé.</p>' : ''}
+      <p>Thư có thể đến sau vài phút, lâu nhất là 7 ngày. Có người nhận qua tin nhắn SMS.</p>
+      <p class="warn"><b>Có thư thì tải ngay.</b> Sau 24 giờ link sẽ hết hạn.</p>
+      <a class="btn" href="${GMAIL}" target="_blank" rel="noopener noreferrer">Tìm thư trong Gmail</a>
+      <button class="btn alt" data-act="next">Tôi tải được file rồi</button>
+      <details><summary>Tôi chưa thấy thư</summary>
+        <p>Bạn cứ đóng trang. Ngày mai mở lại trang này và bấm “Tìm thư trong Gmail”.</p>
+        <p>Không dùng Gmail? Bạn mở hộp thư của mình và tìm chữ <b>OpenAI</b>.</p>
+      </details>`,
+    () => `
+      <h1>Xong rồi!</h1>
+      <p>File có đuôi <b>.zip</b>, thường nằm trong thư mục <b>Tải về</b> (Downloads).</p>
+      <p class="warn">File có toàn bộ đoạn chat, kể cả chuyện riêng tư. Chỉ gửi nếu bạn đồng ý, và chỉ gửi cho người bạn tin.</p>`,
+  ];
+
+  // Cùng các bước đó, rút gọn cho thanh nổi: [chữ, hình, nút].
+  const strips = [
+    () => ['<h1>Tải lịch sử ChatGPT</h1>', '', '<button class="btn" data-act="next">Bắt đầu</button>'],
+    () => ['<h1>Mở ChatGPT</h1><p>Thanh này sẽ ở lại để chỉ bạn bấm tiếp.</p>', '', openBtn('Mở ChatGPT')],
+    () => [
+      `${todo('Đưa chuột lên trang ChatGPT, rồi lăn xuống')}
+       <div class="links"><button class="link" data-act="help">${help ? 'Xem lại hình' : 'Không thấy nút?'}</button><button class="link" data-act="lang">${state.en ? 'Tiếng Việt' : 'Tiếng Anh'}</button><button class="link" data-act="back">Quay lại</button><button class="link" data-act="reset">Làm lại</button></div>`,
+      help
+        ? `<p><b>Trang không chạy?</b> Đưa chuột ra khỏi thanh này rồi lăn.</p><p><b>Bắt đăng nhập?</b> Đăng nhập xong, <a href="${CHATGPT}" target="_blank" rel="noopener noreferrer">mở lại ChatGPT</a>.</p><p><b>Tài khoản công ty?</b> Hỏi người quản trị.</p>`
+        : scrollShot(false),
+      '<button class="btn" data-act="next">Tôi bấm rồi</button>'],
+    () => [
+      `<h1>Bấm xác nhận</h1><p>Nếu bảng hỏi <b>xóa</b>, bấm <b>${words().cancel}</b>.</p>`,
+      confirmShot(),
+      '<button class="btn" data-act="confirmed">Tôi xác nhận rồi</button>'],
+    () => [
+      `<h1>Chờ thư của OpenAI, rồi tải file</h1><p>${late() ? 'Đã hơn 7 ngày. Chưa có thư thì bấm “Làm lại từ đầu”.' : 'Thư đến sau vài phút, lâu nhất là 7 ngày.'} <b>Có thư thì tải ngay</b>, sau 24 giờ link hết hạn.</p>`,
+      '',
+      `<a class="btn" href="${GMAIL}" target="_blank" rel="noopener noreferrer">Tìm thư trong Gmail</a><button class="btn alt" data-act="next">Tôi tải được file rồi</button>`],
+    () => ['<h1>Xong rồi!</h1><p>File <b>.zip</b> thường nằm trong thư mục <b>Tải về</b>. File có cả chuyện riêng tư, chỉ gửi nếu bạn đồng ý.</p>', '', '<button class="btn" data-act="unfloat">Đóng thanh này</button>'],
+  ];
+  const countLine = () => (state.step && state.step < DONE ? `<p class="count">Bước ${state.step} trong 4</p>` : '');
+  const footLine = () => (state.step ? '<div class="foot"><button class="link" data-act="back">Quay lại</button><button class="link" data-act="reset">Làm lại từ đầu</button></div>' : '');
+
+  function stripHtml() {
+    const [text, pic, btn] = strips[state.step]();
+    return `<div>${countLine()}${text}${state.step === 2 ? '' : footLine()}</div>${pic ? `<div>${pic}</div>` : ''}<div>${btn}</div>`;
+  }
+  function html() {
+    return countLine() + steps[state.step]() + footLine();
+  }
+  const elsewhere = `
+    <h1>Bạn nhìn xuống cuối màn hình nhé</h1>
+    <p>Hướng dẫn nằm trong thanh nổi ở cuối màn hình. Đừng đóng trang này.</p>
+    <button class="btn alt" data-act="unfloat">Tôi không thấy thanh đó</button>`;
+
+  function put(w, content) {
+    const root = w.document.getElementById('app');
+    if (root) { root.innerHTML = content; w.scrollTo(0, 0); }
+  }
+  function render() {
+    put(window, floating ? elsewhere : html());
+    if (floating) {
+      floating.document.getElementById('app').className = strips[state.step]()[1] ? 'strip' : 'strip two';
+      put(floating, stripHtml());
+    }
+  }
+
+  // Thanh nhỏ luôn nằm trên các cửa sổ khác (trình duyệt nhân Chromium trên máy tính).
+  async function openFloat() {
+    if (!canFloat || floating) return;
+    try {
+      const w = await documentPictureInPicture.requestWindow({
+        width: Math.min(1000, Math.round(screen.availWidth * 0.75)),
+        height: 190,
+        preferInitialWindowPlacement: true, // bỏ qua cỡ khung cũ mà Chrome còn nhớ
+      });
+      w.document.documentElement.lang = 'vi';
+      w.document.title = document.title;
+      w.document.head.append(document.getElementById('css').cloneNode(true));
+      const root = w.document.createElement('main');
+      root.id = 'app';
+      w.document.body.append(root);
+      w.document.addEventListener('click', onClick);
+      w.addEventListener('pagehide', () => { floating = null; render(); });
+      floating = w;
+    } catch { floating = null; /* không mở được thì hướng dẫn ngay trên trang */ }
+  }
+
+  async function onClick(e) {
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    switch (el.dataset.act) {
+      case 'start': await openFloat(); go(1); break;
+      case 'open':
+        // Chờ một nhịp để trình duyệt mở tab trước khi nút bị thay bằng bước mới.
+        setTimeout(() => go(2), 300);
+        break;
+      case 'next': go(Math.min(state.step + 1, DONE)); break;
+      case 'confirmed': go(4, { askedAt: Date.now() }); break;
+      case 'lang': go(state.step, { en: !state.en }); break;
+      case 'pic':
+        el.classList.add('asked');
+        setTimeout(() => el.classList.remove('asked'), 4000);
+        break;
+      case 'help': help = !help; render(); break;
+      case 'unfloat': floating?.close(); break;
+      case 'back': go(Math.max(state.step - 1, 0)); break;
+      case 'reset': go(0, { askedAt: 0 }); break;
+    }
+  }
+
+  document.addEventListener('click', onClick);
+  load();
+  render();
+})();
+</script>
+</body>
+</html>
