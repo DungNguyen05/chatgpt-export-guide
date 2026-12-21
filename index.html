@@ -52,6 +52,15 @@
   .ok { outline: 3px solid var(--go); outline-offset: 3px; font-weight: 700; }
   .hint { display: none; position: absolute; inset: 0; z-index: 2; place-items: center; padding: 16px; background: #14693c; color: #fff; font-size: 18px; font-weight: 700; text-align: center; }
   .asked .hint { display: grid; }
+  .todo.still li { animation: none !important; }
+  .inbox { padding: 18px 16px; text-align: center; }
+  .inbox b { display: block; font-size: 18px; }
+  .inbox small { display: block; margin-top: 4px; color: var(--sub); font-size: 13px; }
+  .field, .cont { position: relative; width: 210px; margin: 12px auto 0; padding: 8px 16px; border-radius: 99px; }
+  .field { border: 1.5px solid #7d86d8; text-align: left; color: var(--sub); }
+  .cont { background: var(--fg); color: var(--bg); }
+  .mark .field, .mark .cont { outline: 3px solid var(--go); outline-offset: 2px; }
+  .num { position: absolute; left: -40px; top: 50%; display: grid; place-items: center; width: 28px; height: 28px; margin-top: -14px; border-radius: 50%; background: #14693c; color: #fff; font-weight: 700; }
   .cap { font-size: 15px; color: #55635a; margin: 6px 0 0; }
   /* Kéo xuống, đưa tay tới nút, bấm, rồi đứng yên để người xem kịp nhìn. */
   @keyframes scroll { 0%, 8% { transform: translateY(calc(100% - var(--h))); } 46%, 100% { transform: none; } }
@@ -84,6 +93,10 @@
   .strip .btn { margin: 0; padding: 16px 10px; }
   .strip .btn + .btn { margin-top: 10px; padding: 10px; }
   .strip .view { --h: 160px; }
+  .strip .inbox { padding: 10px 12px 12px; }
+  .strip .inbox b { font-size: 16px; }
+  .strip .inbox small { margin-top: 0; }
+  .strip .field, .strip .cont { margin-top: 9px; padding: 6px 16px; }
   .strip .list { padding-bottom: 8px; }
   .strip .todo { margin: 2px 0; }
   .strip .todo li { margin: 0 0 0 -8px; }
@@ -106,27 +119,30 @@
 (() => {
   'use strict';
   const CHATGPT = 'https://chatgpt.com/settings/data-controls';
-  const GMAIL = 'https://mail.google.com/mail/#search/' + encodeURIComponent('openai newer_than:8d');
+  const gmail = (days) => 'https://mail.google.com/mail/#search/' + encodeURIComponent(`openai newer_than:${days}d`);
   const KEY = 'chatgpt-export-guide';
   const DAY = 24 * 60 * 60 * 1000;
-  const DONE = 5;
+  const DONE = 6;
   const canFloat = 'documentPictureInPicture' in window;
   let floating = null;
   let help = false;
+  let code = false; // người dùng báo ChatGPT đang hỏi mã xác minh
 
   // Chỉ nhớ bước đang làm và ngôn ngữ của hình, trên chính trình duyệt này.
-  let state = { step: 0, askedAt: 0, en: false };
+  // v2 có thêm bước nhập mã, nên bước 4 trở đi của bản cũ lùi lại một.
+  let state = { v: 2, step: 0, askedAt: 0, en: false };
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && !s.v && s.step >= 4) s.step += 1;
       if (s && Number.isInteger(s.step) && s.step >= 0 && s.step <= DONE) {
-        state = { step: s.step, askedAt: Number(s.askedAt) || 0, en: s.en === true };
+        state = { v: 2, step: s.step, askedAt: Number(s.askedAt) || 0, en: s.en === true };
       }
     } catch { /* trình duyệt chặn lưu trữ: vẫn dùng được, chỉ không nhớ bước */ }
   }
   function go(step, extra) {
     state = { ...state, ...extra, step };
-    help = false;
+    help = code = false;
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* như trên */ }
     render();
   }
@@ -199,13 +215,31 @@
       <p class="cap">Chữ trên máy bạn có thể hơi khác hình.</p>`;
   }
 
+  // Trang auth.openai.com/email-verification: có người gặp, có người không.
+  function codeShot(mark) {
+    const n = (i) => (mark ? `<span class="num">${i}</span>` : '');
+    return `
+      <div class="shot" data-act="pic" role="img" aria-label="Hình minh họa: màn hình Check your inbox có ô Code và nút Continue">
+        <div class="inbox${mark ? ' mark' : ''}"><b>Check your inbox</b><small>Enter the verification code we just sent</small>
+          <div class="field">${n(1)}Code</div><div class="cont">${n(2)}Continue</div>
+        </div>
+        ${picHint}
+      </div>`;
+  }
+  const codeTodo = `
+    <ol class="todo still">
+      <li><i>1</i><span>Lấy mã trong email, gõ vào ô<small>Mở thư mới nhất của OpenAI</small></span></li>
+      <li><i>2</i><span>Bấm “Continue”</span></li>
+    </ol>`;
+  const codeMail = `<a class="btn" href="${gmail(1)}" target="_blank" rel="noopener noreferrer">Mở Gmail lấy mã</a>`;
+
   const openBtn = (label, cls = '') => `<a class="btn ${cls}" href="${CHATGPT}" target="_blank" rel="noopener noreferrer" data-act="open">${label}</a>`;
   const late = () => state.askedAt && Date.now() - state.askedAt > 8 * DAY;
 
   const steps = [
     () => `
       <h1>Tải lịch sử ChatGPT của bạn</h1>
-      <p>Chỉ có 4 bước. Bạn nhìn hình rồi bấm theo.</p>
+      <p>Chỉ có 5 bước ngắn. Bạn nhìn hình rồi bấm theo.</p>
       <button class="btn" data-act="start">Bắt đầu</button>
       <p class="small" style="margin-top:18px">File tải về có <b>toàn bộ</b> đoạn chat của bạn. File nằm trên máy bạn, chỉ gửi đi khi bạn tự gửi.</p>
       <p class="small">Đây không phải trang của OpenAI. Trang không hỏi mật khẩu và không xem được tài khoản của bạn.</p>`,
@@ -230,12 +264,28 @@
       ${confirmShot()}
       <p class="warn" style="margin-top:12px">Nếu bảng hỏi <b>xóa</b>, bấm <b>${words().cancel}</b> rồi quay lại bước trước.</p>
       <button class="btn" data-act="confirmed">Tôi xác nhận rồi</button>`,
+    () => code ? `
+      <h1>Nhập mã xác minh</h1>
+      ${codeTodo}
+      ${codeShot(true)}
+      <p class="warn" style="margin-top:12px"><b>Đừng gửi mã này cho ai</b>, kể cả người nhờ bạn làm. Chỉ gõ vào trang của OpenAI.</p>
+      ${codeMail}
+      <button class="btn alt" data-act="next">Tôi nhập mã rồi</button>
+      <details><summary>Tôi không thấy mã</summary>
+        <p>Xem trong mục <b>Thư rác</b> (Spam), hoặc bấm <b>Resend email</b> để nhận mã mới.</p>
+        <p>Không dùng Gmail? Bạn mở hộp thư của mình và tìm chữ <b>OpenAI</b>.</p>
+      </details>` : `
+      <h1>ChatGPT có hỏi mã như hình không?</h1>
+      ${codeShot(false)}
+      <p class="cap">Có người gặp, có người không. Chữ trên máy bạn có thể là tiếng Việt.</p>
+      <button class="btn" data-act="code">Có, nó hỏi mã</button>
+      <button class="btn alt" data-act="next">Không, bỏ qua</button>`,
     () => `
       <h1>Chờ thư của OpenAI, rồi tải file</h1>
       ${late() ? '<p class="warn">Đã hơn 7 ngày. Nếu chưa có thư, bạn bấm “Làm lại từ đầu” nhé.</p>' : ''}
       <p>Thư có thể đến sau vài phút, lâu nhất là 7 ngày. Có người nhận qua tin nhắn SMS.</p>
       <p class="warn"><b>Có thư thì tải ngay.</b> Sau 24 giờ link sẽ hết hạn.</p>
-      <a class="btn" href="${GMAIL}" target="_blank" rel="noopener noreferrer">Tìm thư trong Gmail</a>
+      <a class="btn" href="${gmail(8)}" target="_blank" rel="noopener noreferrer">Tìm thư trong Gmail</a>
       <button class="btn alt" data-act="next">Tôi tải được file rồi</button>
       <details><summary>Tôi chưa thấy thư</summary>
         <p>Bạn cứ đóng trang. Ngày mai mở lại trang này và bấm “Tìm thư trong Gmail”.</p>
@@ -262,18 +312,26 @@
       `<h1>Bấm xác nhận</h1><p>Nếu bảng hỏi <b>xóa</b>, bấm <b>${words().cancel}</b>.</p>`,
       confirmShot(),
       '<button class="btn" data-act="confirmed">Tôi xác nhận rồi</button>'],
+    () => code ? [
+      `${codeTodo}
+       <div class="links"><b>Đừng gửi mã này cho ai.</b><button class="link" data-act="back">Quay lại</button><button class="link" data-act="reset">Làm lại</button></div>`,
+      codeShot(true),
+      `${codeMail}<button class="btn alt" data-act="next">Tôi nhập mã rồi</button>`] : [
+      '<h1>ChatGPT có hỏi mã như hình không?</h1><p>Có người gặp, có người không.</p>',
+      codeShot(false),
+      '<button class="btn" data-act="code">Có, nó hỏi mã</button><button class="btn alt" data-act="next">Không, bỏ qua</button>'],
     () => [
       `<h1>Chờ thư của OpenAI, rồi tải file</h1><p>${late() ? 'Đã hơn 7 ngày. Chưa có thư thì bấm “Làm lại từ đầu”.' : 'Thư đến sau vài phút, lâu nhất là 7 ngày.'} <b>Có thư thì tải ngay</b>, sau 24 giờ link hết hạn.</p>`,
       '',
-      `<a class="btn" href="${GMAIL}" target="_blank" rel="noopener noreferrer">Tìm thư trong Gmail</a><button class="btn alt" data-act="next">Tôi tải được file rồi</button>`],
+      `<a class="btn" href="${gmail(8)}" target="_blank" rel="noopener noreferrer">Tìm thư trong Gmail</a><button class="btn alt" data-act="next">Tôi tải được file rồi</button>`],
     () => ['<h1>Xong rồi!</h1><p>File <b>.zip</b> thường nằm trong thư mục <b>Tải về</b>. File có cả chuyện riêng tư, chỉ gửi nếu bạn đồng ý.</p>', '', '<button class="btn" data-act="unfloat">Đóng thanh này</button>'],
   ];
-  const countLine = () => (state.step && state.step < DONE ? `<p class="count">Bước ${state.step} trong 4</p>` : '');
+  const countLine = () => (state.step && state.step < DONE ? `<p class="count">Bước ${state.step} trong 5</p>` : '');
   const footLine = () => (state.step ? '<div class="foot"><button class="link" data-act="back">Quay lại</button><button class="link" data-act="reset">Làm lại từ đầu</button></div>' : '');
 
   function stripHtml() {
     const [text, pic, btn] = strips[state.step]();
-    return `<div>${countLine()}${text}${state.step === 2 ? '' : footLine()}</div>${pic ? `<div>${pic}</div>` : ''}<div>${btn}</div>`;
+    return `<div>${countLine()}${text}${text.includes('class="links"') ? '' : footLine()}</div>${pic ? `<div>${pic}</div>` : ''}<div>${btn}</div>`;
   }
   function html() {
     return countLine() + steps[state.step]() + footLine();
@@ -334,7 +392,10 @@
         break;
       case 'help': help = !help; render(); break;
       case 'unfloat': floating?.close(); break;
-      case 'back': go(Math.max(state.step - 1, 0)); break;
+      case 'code': code = true; render(); break;
+      case 'back':
+        if (code) { code = false; render(); } else go(Math.max(state.step - 1, 0));
+        break;
       case 'reset': go(0, { askedAt: 0 }); break;
     }
   }
